@@ -387,7 +387,7 @@
 <section id="signed" aria-labelledby="signed-h">
   <div class="wrap">
     <h2 id="signed-h">Verify a release yourself</h2>
-    <p class="intro">Each release has a manifest with every tarball's sha256, signed with minisign, key ID <code>2CC27A171DE03D42</code>. Get the key from this site (<a href="minisign.pub">minisign.pub</a>), compare the ID, then verify:</p>
+    <p class="intro">Each release has a manifest with every tarball's sha256, signed with minisign, key ID <code>0B8E69E68561D609</code> (shared with dun, raglit and corrallm; releases up to v0.6.2 used <code>2CC27A171DE03D42</code>). Get the key from this site (<a href="minisign.pub">minisign.pub</a>), compare the ID, then verify:</p>
     <div class="block"><pre><span class="p">$ </span>curl -fsSLO https://github.com/IodeSystems/para/releases/latest/download/para-manifest.json
 <span class="p">$ </span>curl -fsSLO https://github.com/IodeSystems/para/releases/latest/download/para-manifest.json.minisig
 <span class="p">$ </span>minisign -V -p minisign.pub -m para-manifest.json</pre></div>

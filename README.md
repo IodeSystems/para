@@ -19,7 +19,7 @@ Needs git, make, Go (version in `go.mod`), node, and pnpm (version in `ui/packag
 
 Fix every `FAIL` line from `bin/doctor` before `make install`. `BINDIR=<dir>` installs somewhere else.
 
-Or install a release (linux and macOS, amd64 and arm64) from https://github.com/IodeSystems/para/releases: download `para_<os>_<arch>.tar.gz`, `para-manifest.json`, and `para-manifest.json.minisig`, check the signature with `minisign -V -p release/minisign.pub -m para-manifest.json` (key ID 2CC27A171DE03D42), compare the archive's sha256 with the manifest, and put `para` from the archive in `~/.local/bin`. Then `para setup`. Later upgrades:
+Or install a release (linux and macOS, amd64 and arm64) from https://github.com/IodeSystems/para/releases: download `para_<os>_<arch>.tar.gz`, `para-manifest.json`, and `para-manifest.json.minisig`, check the signature with `minisign -V -p release/minisign.pub -m para-manifest.json` (key ID 0B8E69E68561D609; up to v0.6.2, 2CC27A171DE03D42), compare the archive's sha256 with the manifest, and put `para` from the archive in `~/.local/bin`. Then `para setup`. Later upgrades:
 
     para upgrade              # from the checkout this para was built from, else the newest signed release
     para upgrade --release    # the newest signed release, even with a checkout
