@@ -50,16 +50,17 @@ trap 'rm -rf "$tmp"' EXIT
 
 get "$base/para-manifest.json" "$tmp/para-manifest.json" || fail "could not download the release manifest"
 
-# Release key, shared with dun (key ID 2CC27A171DE03D42). Same as minisign.pub on this site.
+# Release key, shared with dun, raglit and corrallm (key ID 0B8E69E68561D609). Same as minisign.pub on this site.
+# Releases up to v0.6.2 were signed with the previous key, 2CC27A171DE03D42.
 cat > "$tmp/minisign.pub" <<'KEY'
-untrusted comment: minisign public key 2CC27A171DE03D42
-RWRCPeAdF3rCLFMIlOWIL4mfNDKFhvF8YL3PVH3iOO35Uh6pYdqoCvDR
+untrusted comment: minisign public key 0B8E69E68561D609
+RWQJ1mGF5mmOC94stLcEvKns/xohz8+6F/OGBfU8dYCwTJFaaq4WsqTU
 KEY
 if command -v minisign >/dev/null 2>&1; then
   get "$base/para-manifest.json.minisig" "$tmp/para-manifest.json.minisig" || fail "could not download the manifest signature"
   minisign -V -q -p "$tmp/minisign.pub" -m "$tmp/para-manifest.json" -x "$tmp/para-manifest.json.minisig" \
     || fail "the manifest signature does not verify; nothing was installed"
-  echo "manifest signature verified (key 2CC27A171DE03D42)"
+  echo "manifest signature verified (key 0B8E69E68561D609)"
 elif [ "${PARA_UNVERIFIED:-}" = 1 ]; then
   echo "warning: PARA_UNVERIFIED=1 and no minisign: the manifest signature is NOT checked; the sha256 only matches the tarball to an unverified manifest" >&2
 else

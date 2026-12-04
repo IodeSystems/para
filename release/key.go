@@ -6,9 +6,12 @@ package release
 import _ "embed"
 
 // PublicKey is the minisign public key file (one key line, or several during
-// a rotation). The key is dun's (ID 2CC27A171DE03D42), shared by decision
-// (2026-11-10): para's manifests name para in their product field and their
-// signed trusted comment, so a dun manifest never verifies as para.
+// a rotation). The key is dun's (ID 0B8E69E68561D609, in Carl's 1Password,
+// signing through websign), shared by decision (2026-11-10) with raglit and
+// corrallm: para's manifests name para in their product field and their
+// signed trusted comment, so another product's manifest never verifies as
+// para. It was 2CC27A171DE03D42 until v0.6.2, the bridge: signed with that
+// key, so the installs before it take it, and embedding this one.
 //
 //go:embed minisign.pub
 var PublicKey string

@@ -212,14 +212,14 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-// The committed key is dun's release key, one line, ID 2CC27A171DE03D42.
+// The committed key is dun's release key, one line, ID 0B8E69E68561D609.
 func TestReleaseKey(t *testing.T) {
 	b, err := os.ReadFile("../../release/minisign.pub")
 	if err != nil {
 		t.Fatal(err)
 	}
 	keys, err := ParseKeys(string(b))
-	if err != nil || len(keys) != 1 || keys[0].IDString() != "2CC27A171DE03D42" {
+	if err != nil || len(keys) != 1 || keys[0].IDString() != "0B8E69E68561D609" {
 		t.Fatalf("release/minisign.pub: %v %v", keys, err)
 	}
 }

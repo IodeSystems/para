@@ -21,3 +21,6 @@ ui/.tanstack/
 .idea/
 .DS_Store
 /.air/
+
+# the websign token (websign enroll -product para)
+.env.local

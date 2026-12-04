@@ -284,7 +284,7 @@ func TestUpgradeReleaseRefusals(t *testing.T) {
 // The embedded key is the one para upgrade uses by default.
 func TestUpgradeEmbeddedKey(t *testing.T) {
 	keys, err := upgradeKeys()
-	if err != nil || len(keys) != 1 || keys[0].IDString() != "2CC27A171DE03D42" {
+	if err != nil || len(keys) != 1 || keys[0].IDString() != "0B8E69E68561D609" {
 		t.Fatalf("%v %v", keys, err)
 	}
 }
