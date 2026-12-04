@@ -1,0 +1,115 @@
+# The last signatures of the old shared release key (2CC27A171DE03D42), the
+# repository secret MINISIGN_SECRET_KEY. Its two bridges move installs to
+# the new key (0B8E69E68561D609, in Carl's 1Password, signing through
+# websign). Once both are published, the secret is deleted (here and in
+# CorraLLM) and so is this workflow.
+#
+#   gh workflow run bridge.yml -f step=para -f version=v0.6.2
+#     signs para's draft bridge release's manifest, which must be para's and
+#     come from a tag that embeds the new key and keeps the old one as
+#     release/bridge.pub; uploads the signature to the draft. make release
+#     VERSION=v0.6.2 then publishes it (a signature that verifies is kept).
+#   gh workflow run bridge.yml -f step=raglit -f version=v0.11.1 -f manifest="$(base64 -w0 raglit-manifest.json)"
+#     signs raglit's bridge manifest (make release-manifest-unsigned on
+#     raglit's bridge-key branch): it must carry the new key as key_next,
+#     endorsed by the old, and list the files of raglit's published release
+#     at their SHA256SUMS. The signature is printed in the run's log (public
+#     data): upload it beside the manifest as raglit-manifest.json.minisig.
+name: bridge
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "para or raglit"
+        required: true
+        type: choice
+        options: [para, raglit]
+      version:
+        description: "the bridge release, vX.Y.Z"
+        required: true
+      manifest:
+        description: "raglit: the manifest, base64"
+        required: false
+
+permissions:
+  contents: write # gh release upload, on para's draft
+
+env:
+  OLD_KEY: RWRCPeAdF3rCLFMIlOWIL4mfNDKFhvF8YL3PVH3iOO35Uh6pYdqoCvDR
+  NEW_KEY: RWQJ1mGF5mmOC94stLcEvKns/xohz8+6F/OGBfU8dYCwTJFaaq4WsqTU
+
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: # inputs used as "$VAR": never pasted into a script
+      STEP: ${{ inputs.step }}
+      VERSION: ${{ inputs.version }}
+      MANIFEST: ${{ inputs.manifest }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: the version
+        run: |
+          echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not vX.Y.Z: $VERSION"; exit 1; }
+      - uses: actions/checkout@v4
+        if: inputs.step == 'para'
+        with:
+          ref: ${{ inputs.version }}
+      - name: minisign and the old key
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          [ -n "$MINISIGN_SECRET_KEY" ] || { echo "no MINISIGN_SECRET_KEY: the bridge is gone"; exit 1; }
+          # minisign 0.11 from its author's release, pinned by sha256, as the release did.
+          curl -fsSL -o "$RUNNER_TEMP/minisign.tgz" https://github.com/jedisct1/minisign/releases/download/0.11/minisign-0.11-linux.tar.gz
+          echo "f0a0954413df8531befed169e447a66da6868d79052ed7e892e50a4291af7ae0  $RUNNER_TEMP/minisign.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/minisign.tgz" -C "$RUNNER_TEMP" minisign-linux/x86_64/minisign
+          sudo install -m 755 "$RUNNER_TEMP/minisign-linux/x86_64/minisign" /usr/local/bin/minisign
+          umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/old.key"
+          printf 'untrusted comment: minisign public key 2CC27A171DE03D42\n%s\n' "$OLD_KEY" > "$RUNNER_TEMP/old.pub"
+      - name: sign para's bridge
+        if: inputs.step == 'para'
+        run: |
+          set -euo pipefail
+          [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" = true ] || { echo "$VERSION is not a draft"; exit 1; }
+          [ "$(sed -n 2p release/minisign.pub)" = "$NEW_KEY" ] && [ "$(grep -c . release/minisign.pub)" = 2 ] || { echo "the tag does not embed the new key alone"; exit 1; }
+          [ "$(sed -n 2p release/bridge.pub)" = "$OLD_KEY" ] || { echo "the tag has no release/bridge.pub with the old key: not the bridge"; exit 1; }
+          gh release download "$VERSION" -D "$RUNNER_TEMP/d" --pattern para-manifest.json
+          m="$RUNNER_TEMP/d/para-manifest.json"
+          [ "$(jq -r .product "$m")" = para ] && [ "$(jq -r .version "$m")" = "$VERSION" ] || { echo "not para's $VERSION manifest"; exit 1; }
+          minisign -S -s "$RUNNER_TEMP/old.key" -m "$m" -x "$m.minisig" -t "para $VERSION manifest"
+          minisign -V -p release/bridge.pub -m "$m"
+          gh release upload "$VERSION" --clobber "$m.minisig"
+          echo "signed para's draft $VERSION with the old key; next: make release VERSION=$VERSION"
+      - name: sign raglit's bridge
+        if: inputs.step == 'raglit'
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/r"; mkdir -p "$d"
+          printf '%s' "$MANIFEST" | base64 -d > "$d/raglit-manifest.json"
+          m="$d/raglit-manifest.json"
+          jq -e . "$m" >/dev/null
+          [ "$(jq -r .version "$m")" = "$VERSION" ] || { echo "the manifest is not $VERSION"; exit 1; }
+          [ "$(jq -r .key_next.key "$m")" = "$NEW_KEY" ] || { echo "the manifest's key_next is not the new key"; exit 1; }
+          jq -j .key_next.key "$m" > "$d/key"; jq -r .key_next.signature "$m" > "$d/key.minisig"
+          minisign -V -p "$RUNNER_TEMP/old.pub" -m "$d/key" -x "$d/key.minisig"
+          # Every file it lists is one of raglit's published release, at its SHA256SUMS.
+          gh release download "$VERSION" -R IodeSystems/raglit -D "$d/rel" --pattern SHA256SUMS
+          [ "$(gh release view "$VERSION" -R IodeSystems/raglit --json isDraft -q .isDraft)" = false ]
+          base="https://github.com/IodeSystems/raglit/releases/download/$VERSION/"
+          n=0
+          while read -r url sum; do
+            case $url in "$base"*) ;; *) echo "a file outside raglit's $VERSION: $url"; exit 1 ;; esac
+            name=${url#"$base"}
+            grep -qxE "$sum [ *]?$name" "$d/rel/SHA256SUMS" || { echo "$name: not at raglit's SHA256SUMS"; exit 1; }
+            n=$((n + 1))
+          done < <(jq -r '.artifacts[].files[] | "\(.url) \(.sha256)"' "$m")
+          [ "$n" -gt 0 ] || { echo "the manifest lists no files"; exit 1; }
+          minisign -S -s "$RUNNER_TEMP/old.key" -m "$m" -x "$m.minisig" -t "raglit $VERSION manifest"
+          minisign -V -p "$RUNNER_TEMP/old.pub" -m "$m"
+          echo "raglit-manifest.json.minisig for $VERSION ($n files; manifest sha256 $(sha256sum "$m" | cut -c1-64)):"
+          echo "-----BEGIN-----"; cat "$m.minisig"; echo "-----END-----"
+      - name: forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/old.key"
